@@ -150,7 +150,7 @@ test("signRequest generates deterministic Bitget HMAC-SHA256 base64 signature", 
   assert.match(s1, /^[A-Za-z0-9+/=]+$/);
 });
 
-test("formatPrice and computeOrderSize work accurately across BTC/ETH/SOL/DOGE for 15U @ 30x", () => {
+test("formatPrice and computeOrderSize enforce exchange minTradeNum and minTradeUSDT on low-balance accounts", () => {
   const contracts = makeContracts();
 
   // BTC at 60,000 needs >= 0.001 BTC (= 60U notional); 2.5U @ 30x = 75U -> 0.001 BTC

@@ -7,7 +7,7 @@ function printHelp(): void {
 ai-bitget-trader — Bitget USDT-M 合约 AI 交易助手 (Node.js 原生 TS)
 
 用法:
-  node src/cli.ts check                  体检币种门槛与 15U/30x 可行性（有密钥时同时校验账户）
+  node src/cli.ts check                  体检白名单合约规格、最小名义门槛与保证金可行性（有密钥时同时校验账户）
   node src/cli.ts once [--dry-run] [--mock]   立即执行一轮数据拉取 -> AI 决策 -> 风控校验 -> 下单/模拟
   node src/cli.ts loop [--dry-run]       按 GRANULARITY 收盘自动定时循环执行
   node src/cli.ts close-all [--live]     紧急全平所有 USDT-FUTURES 持仓（默认 dry-run 预览，加 --live 执行）

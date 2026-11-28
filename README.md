@@ -1,85 +1,126 @@
-# AI Bitget Trader（15U 多资产合约实测框架）
+# AI Bitget Trader
 
-基于 `Imontlaji/ai-fx-contest` 的“无状态 AI JSON 决策 + `memo`/`say` 复盘记忆 + 本地确定性风控与执行”隔离架构，专为 **Bitget USDT-M 永续合约** 打造，默认支持 **主流加密货币（BTC/ETH/SOL/DOGE/XRP/SUI）+ 美股/ETF（NVDA/TSLA/AAPL/QQQ）+ 黄金（PAXG/XAU）**。**零第三方 npm 依赖**，直接由 Node.js v26 原生 TypeScript 运行。
+**Zero-Dependency Multi-Asset Autonomous Trading & Real-Time Sentinel Framework for Bitget USDT-M Perpetuals**  
+*(Crypto · US Equities / ETFs · Gold)*
 
----
-
-## 1. 安全配置（必看）
-
-1. **在 Bitget 开一个独立子账户**，只划转你准备用于实验的 **15 USDT**，与主资金彻底隔离。
-2. **创建 API Key 时严格限制权限**：
-   - ✅ 仅勾选 **合约交易（Futures Trade）** 与只读权限；
-   - ❌ **严禁勾选** 提币（Withdraw）、划转（Transfer）、现货交易等无关权限；
-   - ✅ 强烈建议绑定 **本机出口 IP 白名单**。
-3. **绝对不要把 API Key / Secret / Passphrase 发到聊天窗口或提交到 Git**。
-4. 如需先跑 Bitget 官方**模拟盘**：在 Bitget 网页切换至模拟交易生成专用模拟盘 API Key，并在 `.env` 中设置 `BITGET_DEMO=true`（程序会自动附带 `paptrading: 1` 请求头）。
+Built with Node.js native TypeScript and zero third-party `npm` dependencies, inspired by stateless isolated-session LLM trading architectures (`say` + rolling `memo`) combined with deterministic local risk guardrails and exchange-side protective orders.
 
 ---
 
-## 2. 快速开始
+## Architecture
 
-```powershell
-# 1. 进入项目目录
-cd C:\Users\zqj20\.gemini\antigravity\scratch\ai-bitget-trader
-
-# 2. 复制环境变量模板并填写密钥（可用记事本或 VS Code 打开 .env）
-Copy-Item .env.example .env
+```text
++-----------------------------------------------------------------------+
+|                       Real-Time Sentinel (src/sentinel.ts)            |
+|  10s Public Market Poll -> Price Alerts / Volatility Spikes / Timer   |
++-----------------------------------+-----------------------------------+
+                                    | Triggers on signal or candle close
+                                    v
++-----------------------------------------------------------------------+
+|                     AI Reasoning Engine (src/prompt.ts + llm.ts)      |
+|  Closed Candles + Live Mark/Funding + Account Snapshot + Rolling Memo |
+|                     -> Strict Structured JSON Decision                |
++-----------------------------------+-----------------------------------+
+                                    | Raw AI Proposal
+                                    v
++-----------------------------------------------------------------------+
+|                    Deterministic Risk Guard (src/risk.ts + sizing.ts) |
+|  Whitelist · Leverage Cap · Pre-Liquidation SL Clamp · Margin Budget  |
+|  Max Concurrent Positions · Equity Circuit Breaker · Lot Precision    |
++-----------------------------------+-----------------------------------+
+                                    | Approved & Sized Orders
+                                    v
++-----------------------------------------------------------------------+
+|               Bitget Execution Layer (REST v2 or Agentic MCP)         |
+|  Isolated Margin · Hedge/One-Way Auto-Detect · Server-Side TP / SL    |
++-----------------------------------------------------------------------+
 ```
 
-在 `.env` 中按需填写：
-- `BITGET_API_KEY` / `BITGET_API_SECRET` / `BITGET_API_PASSPHRASE`
-- AI 模型配置：`LLM_PROVIDER=gemini`（填 `GEMINI_API_KEY`）或 `LLM_PROVIDER=openai`（填兼容接口 `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL`）。
-- 默认 `RUN_MODE=dry_run`，先模拟跑通再自己改 `RUN_MODE=live`。
+---
+
+## Key Features
+
+- **Multi-Asset USDT-M Perpetual Universe**: Supports major Crypto (`BTC`, `ETH`, `SOL`, `DOGE`, `XRP`, `SUI`), US Stock/ETF RWA Perpetuals (`NVDA`, `TSLA`, `AAPL`, `QQQ`), and Gold Perpetuals (`PAXG`, `XAU`) out of the box via configurable `SYMBOLS`.
+- **Deterministic Risk Guardrails** (enforced locally — never overridable by the LLM):
+  - **Isolated Margin Enforcement**: Automatically switches symbols to `isolated` margin before opening.
+  - **Hard Leverage Ceiling**: Clamps requested leverage to `MAX_LEVERAGE` and the exchange's per-contract limit.
+  - **Pre-Liquidation Stop-Loss Clamping**: Rejects trades without a valid stop-loss (when `REQUIRE_STOP_LOSS=true`) and tightens stop-loss distances that exceed `85% / leverage` so exchange-side stops trigger before isolated liquidation.
+  - **Exchange Precision & Min-Notional Verification**: Aligns order sizes and trigger prices to Bitget `minTradeUSDT`, `minTradeNum`, `sizeMultiplier`, `pricePlace`, and `priceEndStep`.
+  - **Portfolio & Circuit Breaker Limits**: Caps `MAX_CONCURRENT_POSITIONS`, limits total margin allocation (`MAX_MARGIN_USAGE_PCT`), handles reverse-position close-before-open ordering, and blocks new entries if equity drops below `MIN_EQUITY_STOP_USDT`.
+- **Dual Operation Modes**:
+  1. **Standalone CLI Mode (`src/cli.ts`)**: Direct Bitget REST API v2 execution with `dry_run`, official Bitget Demo (`BITGET_DEMO=true` / `paptrading: 1`), or live trading, plus `gemini`, `openai`-compatible, `cli`, and `mock` LLM backends.
+  2. **Bitget Agentic MCP + Real-Time Sentinel Mode (`src/sentinel.ts`)**: Pair with Bitget's OAuth-based Agentic Account (`https://agent.bitget.com/mcp`) and the lightweight `10s` background market sentinel for near-zero idle token overhead.
+- **Zero Dependencies**: Runs directly on Node.js 22+ (`v26` tested) using built-in `fetch`, `node:crypto`, and `node:test`.
 
 ---
 
-## 3. 常用命令
+## Quick Start
 
-> 注意：Windows PowerShell 若策略限制了 `npm.ps1`，请直接用 `node ...` 运行以下命令，无需 `npm`。
+### 1. Clone & Configure
 
-```powershell
-# 1. 币种门槛与 15U/30x 可行性体检（若已填 Bitget 密钥会同时校验余额与持仓）
+```bash
+git clone https://github.com/ZQJ261710/ai-bitget-trader.git
+cd ai-bitget-trader
+cp .env.example .env   # On Windows PowerShell: Copy-Item .env.example .env
+```
+
+Edit `.env` with your configuration:
+- **Exchange Credentials**: Create a dedicated Bitget sub-account API key with **Futures Trade + Read-Only** permissions only (**never** enable Withdraw or Transfer, and bind an IP whitelist). For Bitget Demo trading, set `BITGET_DEMO=true`.
+- **AI Provider**: Choose `LLM_PROVIDER=gemini` (`GEMINI_API_KEY`) or `LLM_PROVIDER=openai` (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`).
+- **Safety Default**: `RUN_MODE=dry_run` is enabled by default so you can verify signals and risk checks before switching to `RUN_MODE=live`.
+
+### 2. Commands
+
+```bash
+# 1. Inspect contract specs, minimum notional thresholds, and margin requirements (plus account check if keys are set)
 node src/cli.ts check
 
-# 2. 跑一轮模拟测试（拉取真实行情 + mock AI，不消耗 AI Token，不发真单）
+# 2. Run a zero-cost dry-run cycle (live Bitget candles + mock AI decision)
 node src/cli.ts once --dry-run --mock
 
-# 3. 跑一轮真实 AI 决策的 dry-run（查看 AI 输出、风控拦截与拟下单数量）
+# 3. Run a single live-AI dry-run cycle (prints AI reasoning, risk checks, and simulated sizes)
 node src/cli.ts once --dry-run
 
-# 4. 按 .env 的 RUN_MODE 执行单轮（若 RUN_MODE=live 会真实下单）
+# 4. Run according to .env RUN_MODE (single shot or scheduled candle-close loop)
 node src/cli.ts once
-
-# 5. 按 GRANULARITY（默认 4H）收盘自动定时循环运行
 node src/cli.ts loop
 
-# 6. 紧急全平所有 USDT-FUTURES 持仓（默认预览，加 --live 才真正市价平仓）
+# 5. Start the lightweight real-time market sentinel (single poll test or continuous watcher)
+node src/sentinel.ts --once
+node src/sentinel.ts
+
+# 6. Emergency close all open USDT-FUTURES positions (dry-run preview unless --live is passed)
 node src/cli.ts close-all --live
 
-# 7. 运行单元测试
-node --test tests/core.test.ts
+# 7. Run unit tests
+node --test tests/*.test.ts
 ```
 
 ---
 
-## 4. 15U + 最高 30x 实盘风控说明
+## Bitget Agentic MCP + Real-Time Sentinel
 
-本地代码已写死多层硬风控，AI 无法突破：
-1. **强制逐仓（Isolated）**：开仓前自动切换逐仓模式，单个币种极端插针爆仓不会连累其余保证金。
-2. **硬锁定最高 30x 杠杆**：`.env` 中 `MAX_LEVERAGE=30`（也可随时下调），且受单个合约上限约束。
-3. **止损与强平缓冲校验**：默认 `REQUIRE_STOP_LOSS=true`，无有效止损拒绝开仓；若 AI 给出的止损距离超过 `85% / leverage`（即可能先触发强平再触发止损），本地风控会自动收紧止损价到安全区以内，并随开仓单一起下到 Bitget 服务器端。
-4. **手续费提示与最小下单门槛**：Prompt 会实时注入各币种 `minTradeUSDT` / `minTradeNum` 与 10x/30x 最低保证金要求，并提醒 AI 20x–30x 高杠杆下往返 Taker 手续费（~0.12% × 杠杆）占比极高。
-5. **净值熔断**：当账户总净值跌破 `MIN_EQUITY_STOP_USDT`（默认 `3` USDT）时，本地直接封锁所有开新仓请求，仅允许平仓。
-6. **并发与保证金上限**：最多同时持有 `MAX_CONCURRENT_POSITIONS`（默认 `3`）个仓位，总占用不超过可用保证金的 `MAX_MARGIN_USAGE_PCT`（默认 `85%`）。
+If you prefer **zero manual API keys** via Bitget's OAuth-isolated **Agentic Account**:
+
+1. Add the Bitget remote MCP endpoint to your AI client's `mcp_config.json`:
+   ```json
+   {
+     "mcpServers": {
+       "bitget": {
+         "url": "https://agent.bitget.com/mcp"
+       }
+     }
+   }
+   ```
+2. Complete the browser OAuth flow for your dedicated Agentic sub-account.
+3. Configure `data/sentinel.json` with target `priceAlerts`, `spikeThresholdPct` (default `1.5%` / `5m`), and `maxPatrolMinutes` (default `60m`), then run `node src/sentinel.ts` as a background watcher to trigger AI reviews only on meaningful market moves or scheduled check-ins.
 
 ---
 
-## 5. 方案 1：小哨兵 + Bitget Agentic MCP 准实时盯盘
+## Risk Disclaimer
 
-`src/sentinel.ts` 是一个零成本的轻量行情哨兵，可由 AI 放在后台任务中每 10 秒轮询一次 Bitget 公开行情（平时不消耗大模型额度）：
+This software is provided for **educational, research, and experimental automation purposes only** and does not constitute financial or investment advice. Leveraged perpetual futures carry substantial risk of rapid capital loss. Always validate strategies in `dry_run` or demo environments, use isolated sub-accounts with strictly bounded capital, and never expose live credentials in prompts or version control.
 
-- 触发条件（满足任一即唤醒 AI）：
-  1. `PRICE_ALERT`：命中 `data/sentinel.json` 中预设的突破/跌破/止损邻近价位；
-  2. `VOLATILITY_SPIKE`：5 分钟内任意监控币种波动幅度达到阈值（默认 `1.5%`）；
-  3. `ROUTINE_CHECK`：达到例行巡检间隔（默认 `60` 分钟）。
-- 手动单次测试：`node src/sentinel.ts --once`
+## License
+
+MIT

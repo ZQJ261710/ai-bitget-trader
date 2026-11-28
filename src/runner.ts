@@ -21,8 +21,8 @@ function padCell(text: string, width: number): string {
 
 export async function runCheck(config: Config): Promise<void> {
   const client = new BitgetClient(config);
-  console.log(`\n=== Bitget 15U 多币种可行性体检 (${config.bitgetDemo ? "DEMO 模拟盘" : "REAL 实盘端点"}) ===`);
-  console.log(`白名单币种: ${config.symbols.join(", ")} | 周期: ${config.granularity} | 杠杆上限: ${config.maxLeverage}x\n`);
+  console.log(`\n=== Bitget 多资产合约规格与保证金体检 (${config.bitgetDemo ? "DEMO 模拟盘" : "REAL 实盘端点"}) ===`);
+  console.log(`白名单标的: ${config.symbols.join(", ")} | 周期: ${config.granularity} | 杠杆上限: ${config.maxLeverage}x\n`);
 
   const contracts = await client.getContracts(config.symbols);
   const tickers = new Map<string, TickerInfo>();
@@ -93,7 +93,9 @@ export async function runCheck(config: Config): Promise<void> {
       }
     }
   } else {
-    console.log("\n(未配置 BITGET_API_KEY/SECRET/PASSPHRASE，跳过私有账户校验；dry-run 将使用虚拟 15U 账户)");
+    console.log(
+      `\n(未配置 BITGET_API_KEY/SECRET/PASSPHRASE，跳过私有账户校验；dry-run 将使用虚拟 ${config.dryRunEquityUsdt} USDT 账户)`
+    );
   }
   console.log("");
 }

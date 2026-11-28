@@ -166,7 +166,7 @@ export function loadConfig(overrides: ConfigOverrides = {}): Config {
     maxLeverage: clamp(Math.floor(parseNumber(process.env.MAX_LEVERAGE, 30)), 1, 30),
     maxConcurrentPositions: clamp(Math.floor(parseNumber(process.env.MAX_CONCURRENT_POSITIONS, 3)), 1, 20),
     maxMarginUsagePct: clamp(parseNumber(process.env.MAX_MARGIN_USAGE_PCT, 0.85), 0.1, 0.98),
-    minEquityStopUsdt: Math.max(0, parseNumber(process.env.MIN_EQUITY_STOP_USDT, 3)),
+    minEquityStopUsdt: Math.max(0, parseNumber(process.env.MIN_EQUITY_STOP_USDT, 200)),
     requireStopLoss: parseBool(process.env.REQUIRE_STOP_LOSS, true),
     llmProvider,
     geminiApiKey: (process.env.GEMINI_API_KEY ?? "").trim(),
@@ -176,7 +176,7 @@ export function loadConfig(overrides: ConfigOverrides = {}): Config {
     openaiModel: (process.env.OPENAI_MODEL ?? "gpt-4o").trim(),
     llmCliCmd: (process.env.LLM_CLI_CMD ?? "gemini").trim(),
     llmCliArgs,
-    dryRunEquityUsdt: Math.max(0.1, parseNumber(process.env.DRY_RUN_EQUITY_USDT, 15)),
+    dryRunEquityUsdt: Math.max(0.1, parseNumber(process.env.DRY_RUN_EQUITY_USDT, 1000)),
   };
 }
 

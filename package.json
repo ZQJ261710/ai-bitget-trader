@@ -1,0 +1,15 @@
+{
+  "name": "ai-bitget-trader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Bitget USDT-M Futures AI trading & dry-run assistant",
+  "scripts": {
+    "check": "node src/cli.ts check",
+    "once": "node src/cli.ts once",
+    "loop": "node src/cli.ts loop",
+    "close-all": "node src/cli.ts close-all",
+    "sentinel": "node src/sentinel.ts",
+    "test": "node --test tests/*.test.ts"
+  }
+}
